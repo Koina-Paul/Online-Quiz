@@ -234,11 +234,14 @@ let appState = {
     timerInterval: null,
     soundEnabled: true,
     quizStarted: false,
-    darkMode: localStorage.getItem('darkMode') === 'true'
+    darkMode: localStorage.getItem('darkMode') === 'true',
+    isLoggedIn: false,
+    currentUser: null
 };
 
 /* =================== DOM ELEMENTS =================== */
 const pages = {
+    auth: document.getElementById('authPage'),
     landing: document.getElementById('landingPage'),
     setup: document.getElementById('userSetupPage'),
     quiz: document.getElementById('quizPage'),
@@ -253,6 +256,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initializeApp() {
+    // Check if user is logged in
+    checkAuthStatus();
     // Load leaderboard from localStorage
     loadLeaderboard();
     createSoundEffects();
@@ -261,8 +266,8 @@ function initializeApp() {
 function restoreTheme() {
     if (appState.darkMode) {
         document.body.classList.add('dark-mode');
-        updateThemeIcon();
     }
+    updateThemeIcon();
 }
 
 /* =================== PAGE NAVIGATION =================== */
@@ -274,6 +279,7 @@ function showPage(pageName) {
 
 function goToLanding() {
     showPage('landing');
+    updateUserDisplay();
     resetAppState();
 }
 
@@ -293,6 +299,124 @@ function goToQuiz() {
 
 function goToResults() {
     showPage('results');
+}
+
+/* =================== AUTHENTICATION =================== */
+function checkAuthStatus() {
+    const currentUser = localStorage.getItem('currentUser');
+    if (currentUser) {
+        appState.isLoggedIn = true;
+        appState.currentUser = JSON.parse(currentUser);
+        updateUserDisplay();
+        showPage('landing');
+    } else {
+        showPage('auth');
+    }
+}
+
+function showLogin() {
+    document.getElementById('loginForm').classList.add('active');
+    document.getElementById('signupForm').classList.remove('active');
+    document.getElementById('loginUsername').focus();
+}
+
+function showSignup() {
+    document.getElementById('signupForm').classList.add('active');
+    document.getElementById('loginForm').classList.remove('active');
+    document.getElementById('signupUsername').focus();
+}
+
+function getUsers() {
+    return JSON.parse(localStorage.getItem('users')) || [];
+}
+
+function saveUsers(users) {
+    localStorage.setItem('users', JSON.stringify(users));
+}
+
+function handleLogin(event) {
+    event.preventDefault();
+    
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    
+    if (!username || !password) {
+        alert('Please fill in all fields');
+        return;
+    }
+    
+    const users = getUsers();
+    const user = users.find(u => u.username === username && u.password === password);
+    
+    if (user) {
+        appState.isLoggedIn = true;
+        appState.currentUser = user;
+        localStorage.setItem('currentUser', JSON.stringify(user));
+        showPage('landing');
+    } else {
+        alert('Invalid username or password');
+    }
+}
+
+function handleSignup(event) {
+    event.preventDefault();
+    
+    const username = document.getElementById('signupUsername').value.trim();
+    const email = document.getElementById('signupEmail').value.trim();
+    const password = document.getElementById('signupPassword').value;
+    const confirmPassword = document.getElementById('signupConfirmPassword').value;
+    
+    if (!username || !password || !confirmPassword) {
+        alert('Please fill in all required fields');
+        return;
+    }
+    
+    if (password !== confirmPassword) {
+        alert('Passwords do not match');
+        return;
+    }
+    
+    if (password.length < 6) {
+        alert('Password must be at least 6 characters long');
+        return;
+    }
+    
+    const users = getUsers();
+    
+    if (users.some(u => u.username === username)) {
+        alert('Username already exists');
+        return;
+    }
+    
+    const newUser = {
+        username,
+        email,
+        password,
+        createdAt: new Date().toISOString()
+    };
+    
+    users.push(newUser);
+    saveUsers(users);
+    
+    appState.isLoggedIn = true;
+    appState.currentUser = newUser;
+    localStorage.setItem('currentUser', JSON.stringify(newUser));
+    
+    showPage('landing');
+}
+
+function logout() {
+    appState.isLoggedIn = false;
+    appState.currentUser = null;
+    localStorage.removeItem('currentUser');
+    resetAppState();
+    showPage('auth');
+}
+
+function updateUserDisplay() {
+    if (appState.currentUser) {
+        document.getElementById('currentUserDisplay').textContent = appState.currentUser.username;
+    }
 }
 
 /* =================== USER SETUP =================== */
@@ -693,14 +817,16 @@ function toggleTheme() {
 }
 
 function updateThemeIcon() {
-    const icon = document.querySelector('#themeToggle i');
-    if (appState.darkMode) {
-        icon.classList.remove('fa-moon');
-        icon.classList.add('fa-sun');
-    } else {
-        icon.classList.remove('fa-sun');
-        icon.classList.add('fa-moon');
-    }
+    const icons = document.querySelectorAll('#themeToggle i, #authThemeToggle i');
+    icons.forEach(icon => {
+        if (appState.darkMode) {
+            icon.classList.remove('fa-moon');
+            icon.classList.add('fa-sun');
+        } else {
+            icon.classList.remove('fa-sun');
+            icon.classList.add('fa-moon');
+        }
+    });
 }
 
 /* =================== SOUND EFFECTS =================== */
